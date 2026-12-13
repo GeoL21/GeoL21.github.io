@@ -12,6 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400..900&display=swap" rel="stylesheet">
+<script>/* Orientación de pantalla compartida por las apps del portal (apps:orient = auto | v | h) */(function(){var d=document.documentElement;function f(){var m='auto';try{m=localStorage.getItem('apps:orient')||'auto'}catch(e){}var v=m==='v'||(m==='auto'&&innerHeight>innerWidth&&innerWidth>=700);if(d.classList.contains('vert')!==v){d.classList.toggle('vert',v);try{dispatchEvent(new Event('orientcambio'))}catch(e){}}}f();addEventListener('resize',f);addEventListener('storage',function(e){if(e.key==='apps:orient')f()});window.aplicarOrientApps=f;})();</script>
 <style>
 /* PixelUI: copia fiel de Mornye (18 nov 2026). Superficies neutras. */
 :root{--vino:#84303F;--cont:#FFCCD4;--cont-txt:#33030F;--fondo:#FFFBFA;--alta:#EEE6E7;--alta2:#E7DCDD;--txt:#160D0E;--sec:#45343A;
@@ -45,27 +46,27 @@ h2{margin:24px 8px 10px;font-size:20px;line-height:28px;font-weight:660}
 .nota{text-align:center;color:var(--sec);font-size:13px;margin-top:24px}
 @media (min-width:1024px){
   /* PC: las 8 apps en dos filas de 4 y todo cabe en la pantalla, sin scroll */
-  .todo{max-width:none;width:min(94vw,1800px);padding:2.5vh 0 2vh}
-  .arriba img{width:52px;height:52px}
-  .titulo{display:flex;align-items:baseline;justify-content:space-between;gap:24px;flex-wrap:wrap}
-  h1{font-size:clamp(36px,3vw,54px);line-height:1.15;margin:1vh 8px 0}
-  .sub{font-size:clamp(17px,1.25vw,22px);line-height:1.4}
-  h2{font-size:clamp(19px,1.35vw,26px);line-height:1.3;margin:1.6vh 8px 1vh}
-  .secciones{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:16px}
-  .secciones section{grid-column:span var(--n);display:flex;flex-direction:column;min-height:0}
-  .grupo{grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:16px;flex:1}
-  .app{flex-direction:column;justify-content:center;text-align:center;min-height:150px;padding:clamp(14px,1.4vw,26px);gap:clamp(10px,1.4vh,18px);border-radius:32px}
-  .app img{width:clamp(56px,8vh,92px);height:clamp(56px,8vh,92px)}
-  .app b{font-size:clamp(18px,1.35vw,25px);line-height:1.25}
-  .app small{font-size:clamp(14px,1vw,18px);line-height:1.35;white-space:normal}
-  .nota{font-size:15px;margin:1.5vh 0 0}
+  :where(html:not(.vert)) .todo{max-width:none;width:min(94vw,1800px);padding:2.5vh 0 2vh}
+  :where(html:not(.vert)) .arriba img{width:52px;height:52px}
+  :where(html:not(.vert)) .titulo{display:flex;align-items:baseline;justify-content:space-between;gap:24px;flex-wrap:wrap}
+  :where(html:not(.vert)) h1{font-size:clamp(36px,3vw,54px);line-height:1.15;margin:1vh 8px 0}
+  :where(html:not(.vert)) .sub{font-size:clamp(17px,1.25vw,22px);line-height:1.4}
+  :where(html:not(.vert)) h2{font-size:clamp(19px,1.35vw,26px);line-height:1.3;margin:1.6vh 8px 1vh}
+  :where(html:not(.vert)) .secciones{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:16px}
+  :where(html:not(.vert)) .secciones section{grid-column:span var(--n);display:flex;flex-direction:column;min-height:0}
+  :where(html:not(.vert)) .grupo{grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:16px;flex:1}
+  :where(html:not(.vert)) .app{flex-direction:column;justify-content:center;text-align:center;min-height:150px;padding:clamp(14px,1.4vw,26px);gap:clamp(10px,1.4vh,18px);border-radius:32px}
+  :where(html:not(.vert)) .app img{width:clamp(56px,8vh,92px);height:clamp(56px,8vh,92px)}
+  :where(html:not(.vert)) .app b{font-size:clamp(18px,1.35vw,25px);line-height:1.25}
+  :where(html:not(.vert)) .app small{font-size:clamp(14px,1vw,18px);line-height:1.35;white-space:normal}
+  :where(html:not(.vert)) .nota{font-size:15px;margin:1.5vh 0 0}
 }
 @media (min-width:1024px) and (min-height:600px){
   /* Las tarjetas toman el alto que sobra de la ventana */
-  .todo{height:100dvh;display:flex;flex-direction:column}
-  #contenido{flex:1;min-height:0;display:flex;flex-direction:column}
-  .secciones{flex:1;min-height:0;grid-template-rows:repeat(2,minmax(0,1fr))}
-  .app{min-height:0}
+  :where(html:not(.vert)) .todo{height:100dvh;display:flex;flex-direction:column}
+  :where(html:not(.vert)) #contenido{flex:1;min-height:0;display:flex;flex-direction:column}
+  :where(html:not(.vert)) .secciones{flex:1;min-height:0;grid-template-rows:repeat(2,minmax(0,1fr))}
+  :where(html:not(.vert)) .app{min-height:0}
 }
 @media (hover:hover){.app:hover{background:var(--alta2)}.icono:hover{background:var(--alta)}}
 /* Aviso de versión nueva */
@@ -79,18 +80,27 @@ h2{margin:24px 8px 10px;font-size:20px;line-height:28px;font-weight:660}
 
 /* ---------- PC (23 nov 2026): logo y título en la misma línea para dejar más espacio a las apps. El celular no cambia. ---------- */
 @media (min-width:1024px){
-  .todo{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:16px;align-items:center}
-  .todo>#contenido{grid-row:2;align-self:stretch}
-  .todo>*{grid-column:1/-1}
-  .todo>.arriba{grid-column:1;grid-row:1;margin:0}
-  .todo>.titulo{grid-column:2;grid-row:1;align-items:center}
-  .todo>.titulo h1{margin:0}
+  :where(html:not(.vert)) .todo{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:16px;align-items:center}
+  :where(html:not(.vert)) .todo>#contenido{grid-row:2;align-self:stretch}
+  :where(html:not(.vert)) .todo>*{grid-column:1/-1}
+  :where(html:not(.vert)) .todo>.arriba{grid-column:1;grid-row:1;margin:0}
+  :where(html:not(.vert)) .todo>.titulo{grid-column:2;grid-row:1;align-items:center}
+  :where(html:not(.vert)) .todo>.titulo h1{margin:0}
 }
+
+/* Selector de orientación (13 dic 2026): vale para todas las apps del portal en este equipo. Solo en PC (con mouse). */
+.der{display:flex;align-items:center;gap:8px}
+.orient{display:none;align-items:center;gap:2px;background:#F5EEEF;border-radius:20px;padding:3px}
+.orient button{border:0;background:none;color:#534345;height:34px;min-width:38px;padding:0 12px;border-radius:17px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background 250ms,color 250ms}
+.orient button svg{width:18px;height:18px}
+.orient button.on{background:#8E4953;color:#fff}
+.orient button:not(.on):hover{background:#EEE6E7}
+@media (pointer:fine){.orient{display:inline-flex}}
 </style>
 </head>
 <body>
 <div class="todo">
-  <div class="arriba"><img src="logo-crc.png" alt="Clínica Reina Catalina"><button class="icono" id="bInstalar" hidden aria-label="Instalar el portal" title="Instalar el portal"><svg viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-337q-8 0-15-2.5t-13-8.5L308-492q-12-12-11.5-28t11.5-28q12-12 28.5-12.5T365-549l75 75v-286q0-17 11.5-28.5T480-800q17 0 28.5 11.5T520-760v286l75-75q12-12 28.5-11.5T652-548q11 12 11.5 28T652-492L508-348q-6 6-13 8.5t-15 2.5ZM240-160q-33 0-56.5-23.5T160-240v-80q0-17 11.5-28.5T200-360q17 0 28.5 11.5T240-320v80h480v-80q0-17 11.5-28.5T760-360q17 0 28.5 11.5T800-320v80q0 33-23.5 56.5T720-160H240Z"/></svg></button></div>
+  <div class="arriba"><img src="logo-crc.png" alt="Clínica Reina Catalina"><div class="der"><div class="orient" id="orient" role="group" aria-label="Orientación de la pantalla (vale para todas las apps)"><button type="button" data-o="auto" title="Automático: según la pantalla"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21l15 -15l-3 -3l-15 15l3 3"/><path d="M15 6l3 3"/><path d="M9 3a2 2 0 0 0 2 2a2 2 0 0 0 -2 2a2 2 0 0 0 -2 -2a2 2 0 0 0 2 -2"/></svg>Auto</button><button type="button" data-o="v" title="Pantalla vertical" aria-label="Vertical"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-14z"/><path d="M11 4h2"/></svg></button><button type="button" data-o="h" title="Pantalla horizontal" aria-label="Horizontal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10z"/><path d="M7 20h10"/><path d="M9 16v4"/><path d="M15 16v4"/></svg></button></div><button class="icono" id="bInstalar" hidden aria-label="Instalar el portal" title="Instalar el portal"><svg viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M480-337q-8 0-15-2.5t-13-8.5L308-492q-12-12-11.5-28t11.5-28q12-12 28.5-12.5T365-549l75 75v-286q0-17 11.5-28.5T480-800q17 0 28.5 11.5T520-760v286l75-75q12-12 28.5-11.5T652-548q11 12 11.5 28T652-492L508-348q-6 6-13 8.5t-15 2.5ZM240-160q-33 0-56.5-23.5T160-240v-80q0-17 11.5-28.5T200-360q17 0 28.5 11.5T240-320v80h480v-80q0-17 11.5-28.5T760-360q17 0 28.5 11.5T800-320v80q0 33-23.5 56.5T720-160H240Z"/></svg></button></div></div>
   <div class="titulo"><h1>Apps de la clínica</h1>
   <p class="sub"><span id="fecha"></span> · <span id="hora"></span></p></div>
   <main id="contenido"></main>
@@ -127,6 +137,19 @@ document.getElementById('contenido').innerHTML =
   '<nav class="secciones" aria-label="Apps">' + GRUPOS.map(g => `<section style="--n:${g.apps.length}"><h2>${esc(g.titulo)}</h2><div class="grupo">` + g.apps.map(a =>
     `<a class="app" href="${esc(a.url)}" style="animation-delay:${(k++) * 50}ms"><img src="${esc(a.icono)}" alt="" width="40" height="40"><span><b>${esc(a.nombre)}</b><small>${esc(a.detalle)}</small></span></a>`).join('') + '</div></section>').join('') + '</nav>' +
   '<p class="nota">Cada app pide su propio código de acceso.</p>';
+
+
+/* Orientación de pantalla: se guarda en "apps:orient" y la leen todas las apps del portal */
+function pintarOrient() {
+  let m = 'auto'; try { m = localStorage.getItem('apps:orient') || 'auto'; } catch (e) {}
+  document.querySelectorAll('#orient button').forEach(b => { const on = b.dataset.o === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+}
+document.querySelectorAll('#orient button').forEach(b => b.addEventListener('click', () => {
+  try { localStorage.setItem('apps:orient', b.dataset.o); } catch (e) {}
+  if (window.aplicarOrientApps) aplicarOrientApps(); pintarOrient();
+}));
+addEventListener('storage', e => { if (e.key === 'apps:orient') pintarOrient(); });
+pintarOrient();
 
 /* Botón de instalar: aparece solo cuando el navegador lo permite */
 let evInstalar = null;
