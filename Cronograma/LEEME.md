@@ -27,7 +27,7 @@ Al cambiar el Code.gs después: Implementar → Gestionar implementaciones → l
 (así la dirección no cambia).
 
 ## Para quien edite la app
-- Estándar PixelUI con paleta Material You (skill nueva-pwa). Ícono `calendar_month`.
+- Estándar PixelUI con paleta vino de la clínica, pedida por Jorge (skill nueva-pwa). Ícono `calendar_month`.
 - Datos del equipo con prefijo `cronograma:` (localStorage), base IndexedDB `cronograma`, caché `cronograma-vN`.
 - Cada cambio de archivos sube `VERSION` en `sw.js`.
 - Orientación compartida con el portal (`apps:orient`): Automática / Vertical / Horizontal.

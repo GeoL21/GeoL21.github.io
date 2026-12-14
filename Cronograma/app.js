@@ -418,7 +418,8 @@ function cabecera(titulo, extra) {
   const icEstado = S.subiendo || S.cargando ? 'sync' : (S.sinRed ? 'cloud_off' : 'cloud_done');
   return `<header class="cab"><div class="cab-fila"><img class="logo" src="logo.jpg" alt="Clínica Reina Catalina"><span class="esp"></span>
     <button type="button" class="btn-ic ${S.subiendo || S.cargando ? 'gira' : ''}" id="bEstado" data-a="actualizar" aria-label="Actualizar datos" title="Actualizar datos">${ic(icEstado)}${pend ? `<span class="punto">${pend}</span>` : ''}</button>
-    <button type="button" class="btn-ic" data-a="vista" data-v="ajustes" aria-label="Ajustes" title="Ajustes">${ic(S.vista === 'ajustes' ? 'settings-fill' : 'settings')}</button></div>
+    <button type="button" class="btn-ic" data-a="vista" data-v="ajustes" aria-label="Ajustes" title="Ajustes">${ic(S.vista === 'ajustes' ? 'settings-fill' : 'settings')}</button>
+    <a class="btn-ic" href="https://geol21.github.io/" aria-label="Abrir el portal de apps" title="Portal de apps">${ic('apps')}</a></div>
     <h1>${esc(titulo)}</h1><p class="ctx" id="ctx">${ctxTxt()}</p>${extra || ''}${franja()}</header>`;
 }
 function ctxTxt() { return esc(fLarga(hoy()) + ' · ' + S.sede + ' · ' + horaTxt()); }
