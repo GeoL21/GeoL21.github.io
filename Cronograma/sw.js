@@ -7,7 +7,7 @@
  *****************************************************************/
 
 const NOMBRE = 'cronograma';
-const VERSION = NOMBRE + '-v1';
+const VERSION = NOMBRE + '-v2';
 
 const ARCHIVOS = [
   './', 'index.html', 'app.js', 'iconos.js', 'config.js', 'manifest.webmanifest', 'logo.jpg',
