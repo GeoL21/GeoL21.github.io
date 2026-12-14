@@ -46,6 +46,16 @@ function ic(n, cls) {
 }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const num = v => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? 0 : n; };
+const compara = s => norm(s).replace(/[^a-z0-9]/g, '');
+function parecido(a, b) {
+  a = compara(a); b = compara(b);
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  const bi = t => { const m = {}; for (let i = 0; i < t.length - 1; i++) { const k = t.substr(i, 2); m[k] = (m[k] || 0) + 1; } return m; };
+  const A = bi(a), B = bi(b); let c = 0;
+  for (const k in A) if (B[k]) c += Math.min(A[k], B[k]);
+  return 2 * c / Math.max(1, a.length + b.length - 2);
+}
 const fmtN = n => (Math.round(n * 10) / 10).toLocaleString('es-CO');
 
 /* Fechas (siempre hora de Colombia) */
@@ -241,6 +251,11 @@ function reaplicarCola(sede) { S.cola.filter(c => c.sede === sede).forEach(c => 
 function aplicarLocal(c) {
   const d = S.datos[c.sede]; if (!d) return;
   const b = c.body;
+  if (b.accion === 'frecuente') {
+    d.frec = d.frec || [];
+    if (!d.frec.some(x => x[0] === b.campo && x[1] === (b.clave || '') && compara(x[2]) === compara(b.texto))) d.frec.push([b.campo, b.clave || '', b.texto]);
+    return;
+  }
   if (b.accion === 'correctivo') {
     let r = b.f ? d.correctivos.find(x => x.f === b.f) : d.correctivos.find(x => x.tmp === c.id);
     if (!r) { r = { f: 0, tmp: c.id }; d.correctivos.push(r); }
@@ -305,7 +320,9 @@ async function procesarCola() {
 }
 
 function aplicarResultado(c, j) {
-  const d = S.datos[c.sede]; if (!d || !j.fila) return;
+  const d = S.datos[c.sede];
+  if (d && j.tipo === 'frec') { d.frec = j.frec || d.frec; S.cola.slice(1).filter(x => x.sede === c.sede).forEach(aplicarLocal); idb.set('datos:' + c.sede, d); return; }
+  if (!d || !j.fila) return;
   const arr = d[j.tipo];
   let r;
   if (j.tipo === 'correctivos') {
@@ -685,6 +702,81 @@ function pantallaConfig() {
     <p>Pega la dirección del Apps Script (la que termina en <b>/exec</b>) en el archivo <b>config.js</b> de la app. Las instrucciones están en el archivo LEEME.md.</p></div>`;
 }
 
+/* ======================= Textos frecuentes (siempre escritos igual) ======================= */
+function claveObs(tipo, r) {
+  if (tipo === 'redes') return 'Redes · ' + r.act;
+  if (tipo === 'plantas') return 'Plantas · ' + r.equipo + ' · ' + r.act;
+  return 'Inspecciones · ' + r.act;
+}
+function servidorNuevo() { const d = D(); return d && (d.version || 1) >= 2; }
+function opciones(campo, clave) {
+  const d = D(); const f = S.form;
+  const lista = ((d && d.frec) || []).filter(x => x[0] === campo && x[1] === (clave || '')).map(x => x[2]);
+  // Lo ya elegido (aunque no esté en la lista, p. ej. correctivos viejos) también se muestra
+  (f.sel[campo] || []).forEach(t => { if (!lista.some(x => compara(x) === compara(t))) lista.unshift(t); });
+  if (campo !== 'obs' && d) {
+    const uso = {};
+    const k = { solic: 'solic', falla: 'falla', trabajo: 'trabajo' }[campo];
+    d.correctivos.forEach(c => String(c[k] || '').split('. ').forEach(t => { const n = compara(t); if (n) uso[n] = (uso[n] || 0) + 1; }));
+    lista.sort((a, b) => (uso[compara(b)] || 0) - (uso[compara(a)] || 0));
+  }
+  return lista;
+}
+function bloqueLista(campo, clave, titulo, multi, ayuda, opcional) {
+  const f = S.form;
+  const sel = f.sel[campo] || [];
+  let ops = opciones(campo, clave);
+  const q = (f.busq && f.busq[campo]) || '';
+  const conBusca = ops.length > 8;
+  if (q) ops = ops.filter(t => norm(t).includes(norm(q)));
+  const lim = conBusca && !q ? ops.filter(t => sel.includes(t)).concat(ops.filter(t => !sel.includes(t)).slice(0, 8 - Math.min(8, sel.length))) : ops;
+  const id = 'pL-' + campo;
+  let h = `<div class="etq" id="${id}">${esc(titulo)} ${opcional ? `<small style="color:var(--suave);font-weight:560;font-size:14px">opcional</small>` : listo(sel.length > 0)}</div>`;
+  if (ayuda) h += `<p style="margin:-4px 4px 10px;color:var(--suave);font-size:14px">${esc(ayuda)}</p>`;
+  if (conBusca) h += `<label class="buscar" style="margin:0 0 8px">${ic('search')}<input type="search" data-c="frBusca" data-campo="${campo}" value="${esc(q)}" placeholder="Buscar en la lista" aria-label="Buscar en ${esc(titulo)}"></label>`;
+  if (lim.length) h += `<div class="grupo">` + lim.map(t => { const on = sel.includes(t); return `<button type="button" class="fila op ${on ? 'on' : ''}" style="min-height:52px;animation:none" data-a="frSel" data-campo="${campo}" data-v="${esc(t)}" aria-pressed="${on}"><span class="caja ${multi ? '' : 'radio'}">${on ? ic('check', 's') : ''}</span><span class="txt" style="font-size:15px;line-height:1.35">${esc(t)}</span></button>`; }).join('') + `</div>`;
+  else if (!f.add || f.add.campo !== campo) h += `<div class="vacio" style="padding:14px">${q ? 'Nada coincide con «' + esc(q) + '»' : 'Todavía no hay textos en la lista. Agrega el primero.'}</div>`;
+  if (conBusca && !q && ops.length > lim.length) h += `<p style="margin:6px 8px;color:var(--suave);font-size:14px">Hay ${ops.length - lim.length} más: búscalos arriba.</p>`;
+  if (f.add && f.add.campo === campo) {
+    h += `<div style="margin-top:8px"><textarea class="entrada" id="frNuevo" data-c="frNuevo" placeholder="Escríbelo una sola vez, como debe quedar siempre">${esc(f.add.txt)}</textarea>
+      ${f.add.sim ? `<div class="franja espera" style="margin-top:8px"><span>Se parece a «${esc(f.add.sim)}», que ya está en la lista.</span><button type="button" data-a="frUsar">Usar esa</button><button type="button" data-a="frIgual">Agregar la mía</button></div>` : ''}
+      <div class="botones" style="margin-top:8px"><button type="button" class="pill" data-a="frGuardar">${ic('add', 's')}Agregar a la lista</button><button type="button" class="pill sec" data-a="frCancelar">Cancelar</button></div></div>`;
+  } else if (servidorNuevo()) {
+    h += `<button type="button" class="mas" style="margin:4px 0 0" data-a="frAdd" data-campo="${campo}" data-q="${esc(q)}">${ic('add', 's')}Agregar a la lista${q ? ' «' + esc(q) + '»' : ''}</button>`;
+  } else {
+    h += `<p style="margin:8px 4px;color:var(--ambar-t);font-size:14px">Para agregar textos a la lista falta actualizar el servidor (pegar el Code.gs nuevo).</p>`;
+  }
+  return h;
+}
+function textoObs(f) { return (f.sel.obs || []).concat(f.obs.trim() ? [f.obs.trim()] : []).map(t => t.replace(/[.\s]+$/, '')).join('. '); }
+function bloqueObs(f, ejemplo) {
+  return bloqueLista('obs', f.clave, 'Observación', true, 'Marca las que apliquen. Vienen marcadas las de la última vez.', true) +
+    `<div class="etq" style="font-size:15px">Algo distinto hoy <small style="color:var(--suave);font-weight:560;font-size:14px">opcional</small></div><textarea class="entrada" data-c="fObs" placeholder="${esc(ejemplo || 'Solo lo que no se repite')}">${esc(f.obs)}</textarea>`;
+}
+async function guardarFrecuente(forzar) {
+  const f = S.form; const a = f.add; if (!a) return;
+  const txt = a.txt.replace(/\s+/g, ' ').trim();
+  if (!txt) return falta('escribir el texto', '#frNuevo');
+  const ops = opciones(a.campo, a.clave);
+  const igual = ops.find(t => compara(t) === compara(txt));
+  if (igual) { elegir(a.campo, igual, true); f.add = null; aviso('Ya estaba en la lista: quedó marcada'); pintarPanel(); return; }
+  if (!forzar) {
+    const sim = ops.map(t => [t, parecido(t, txt)]).sort((x, y) => y[1] - x[1])[0];
+    if (sim && sim[1] >= 0.75) { a.sim = sim[0]; pintarPanel(); return; }
+  }
+  await encolar(S.sede, { accion: 'frecuente', campo: a.campo, clave: a.clave || '', texto: txt, tec: f.tec });
+  elegir(a.campo, txt, true);
+  f.add = null;
+  pintarPanel();
+}
+function elegir(campo, t, forzarOn) {
+  const f = S.form, multi = campo === 'obs' || campo === 'trabajo';
+  const sel = f.sel[campo] || (f.sel[campo] = []);
+  const i = sel.indexOf(t);
+  if (i >= 0 && !forzarOn) sel.splice(i, 1);
+  else if (i < 0) { if (multi) sel.push(t); else sel.splice(0, sel.length, t); }
+}
+
 /* ======================= Panel de registro ======================= */
 function selKey() {
   if (!S.sel) return '';
@@ -703,12 +795,18 @@ function abrir(tipo, n, dia) {
     const h = hoy();
     // Al abrir desde Hoy, el día de hoy queda marcado como hecho para ahorrar un toque
     if (dia && dia === h && dias[h] === 'pend') dias[h] = 'hecho';
-    S.form = { tipo, dias, orig: Object.assign({}, dias), motivo: '', motivoOtro: '', tec, obs: '', fotos: [] };
+    const clave = claveObs(tipo, r);
+    S.form = { tipo, dias, orig: Object.assign({}, dias), motivo: '', motivoOtro: '', tec, obs: '', fotos: [], clave, sel: { obs: ultimas(clave) }, busq: {} };
   } else {
     const e = estRP(r);
-    S.form = { tipo, res: abierta(e) ? null : 'ver', fecha: hoy(), motivo: '', motivoOtro: '', nueva: '', nuevaModo: '', tec, obs: '', fotos: [] };
+    const clave = claveObs(tipo, r);
+    S.form = { tipo, res: abierta(e) ? null : 'ver', fecha: hoy(), motivo: '', motivoOtro: '', nueva: '', nuevaModo: '', tec, obs: '', fotos: [], clave, sel: { obs: ultimas(clave) }, busq: {} };
   }
   mostrarPanel();
+}
+function ultimas(clave) {
+  const d = D(); const hay = ((d && d.frec) || []).filter(x => x[0] === 'obs' && x[1] === clave).map(x => x[2]);
+  return ls.get('ult:' + clave, []).filter(t => hay.includes(t));
 }
 function abrirCorr(k) {
   const d = D();
@@ -718,6 +816,7 @@ function abrirCorr(k) {
   const b = c || {};
   S.form = {
     tipo: 'corr', ticketPrevio: b.ticket || '', ticket: b.ticket || '', fecha: b.fecha || hoy(), solic: b.solic || '', serv: b.serv || '', hab: b.hab || '',
+    sel: { solic: b.solic ? [b.solic] : [], falla: b.falla ? [b.falla] : [], trabajo: b.trabajo ? String(b.trabajo).split('. ').filter(Boolean) : [] }, busq: {},
     falla: b.falla || '', trabajo: b.trabajo || '', mats: (b.mats && b.mats.length ? b.mats : [['', '']]).map(m => m.slice()), tec: b.tec || S.tec || '',
     estado: b.estado || 'Abierto', fCierre: b.fCierre || '', obs: b.obs || '', fotos: []
   };
@@ -812,7 +911,7 @@ function panelRP(tipo, r) {
   if (f.res === 'ver') {
     form = `<div class="botones"><button type="button" class="accion sec" data-a="soloEvid">${ic('add_a_photo' in ICONOS ? 'add_a_photo' : 'photo')}Agregar fotos</button><button type="button" class="accion sec" data-a="cambiarReg">${ic('edit' in ICONOS ? 'edit' : 'history')}Cambiar registro</button></div>`;
   } else if (f.res === 'evid') {
-    form = bloqueFotos(previas) + `<div class="etq">Observación <small style="color:var(--suave);font-weight:560;font-size:14px">opcional</small></div><textarea class="entrada" data-c="fObs" placeholder="Algo que deba quedar anotado">${esc(f.obs)}</textarea>
+    form = bloqueFotos(previas) + bloqueObs(f) + `
       <button type="button" class="accion" data-a="guardar">${ic('upload')}Subir evidencias</button>`;
   } else {
     const opc = [['si', 'Sí, se hizo'], ['no', 'No se hizo']].concat(tipo === 'plantas' ? [['parcial', 'Parcial']] : []);
@@ -832,8 +931,7 @@ function panelRP(tipo, r) {
         <p style="margin:8px 4px;color:var(--suave);font-size:14px">Los días sugeridos son los próximos días hábiles con menos trabajo programado.</p>`;
     }
     if (f.res) {
-      form += bloqueTec(f) + bloqueFotos(previas) +
-        `<div class="etq">Observación <small style="color:var(--suave);font-weight:560;font-size:14px">opcional</small></div><textarea class="entrada" data-c="fObs" placeholder="Ej.: el jefe del servicio pidió hacerlo después de las 6 p. m.">${esc(f.obs)}</textarea>
+      form += bloqueTec(f) + bloqueFotos(previas) + bloqueObs(f, 'Ej.: el jefe del servicio pidió hacerlo después de las 6 p. m.') + `
         <button type="button" class="accion" data-a="guardar">${ic('upload')}Guardar registro</button>`;
     }
     if (!abierta(e)) form += `<button type="button" class="accion sec" data-a="verReg">${ic('close')}Cancelar cambio</button>`;
@@ -858,7 +956,7 @@ function panelInsp(r) {
     html += `<div class="etq" id="pMotivo">Motivo de los días que no se hizo ${listo(!!f.motivo && (f.motivo !== 'Otro' || !!f.motivoOtro))}</div><div class="fichas">${MOTIVOS.map(m => `<button type="button" class="ficha" data-a="fMot" data-m="${esc(m)}" aria-pressed="${f.motivo === m}">${f.motivo === m ? ic('check', 's') : ''}${esc(m)}</button>`).join('')}</div>
       ${f.motivo === 'Otro' ? `<input class="entrada" style="margin-top:8px" id="pMotOtro" data-c="fMotOtro" value="${esc(f.motivoOtro)}" placeholder="Escribe el motivo">` : ''}`;
   }
-  html += bloqueTec(f) + bloqueFotos(previas) + `<div class="etq">Observación <small style="color:var(--suave);font-weight:560;font-size:14px">opcional</small></div><textarea class="entrada" data-c="fObs" placeholder="Valores fuera de rango, novedades…">${esc(f.obs)}</textarea>
+  html += bloqueTec(f) + bloqueFotos(previas) + bloqueObs(f, 'Ej.: generador B con alarma de presión baja') + `
     <button type="button" class="accion" data-a="guardar">${ic('upload')}${cambio ? 'Guardar registro' : 'Guardar'}</button>`;
   return html;
 }
@@ -875,9 +973,9 @@ function panelCorr() {
       <div><label class="lab" for="cFecha">Fecha del ticket</label><input class="entrada" type="date" id="cFecha" data-c="cFecha" value="${esc(f.fecha)}" max="${hoy()}"></div></div>
     <div class="dos" style="margin-top:10px"><div id="pServ"><label class="lab" for="cServ">Servicio</label><input class="entrada" id="cServ" data-c="cServ" list="lServ" value="${esc(f.serv)}" placeholder="Busca el servicio"><datalist id="lServ">${serv.map(s => `<option value="${esc(s[0])}">${esc(s[1])}</option>`).join('')}</datalist></div>
       <div><label class="lab" for="cHab">Habitación / cubículo</label><input class="entrada" id="cHab" data-c="cHab" value="${esc(f.hab)}" placeholder="Ej.: Cubículo 4"></div></div>
-    <div style="margin-top:10px"><label class="lab" for="cSolic">Solicitado por</label><input class="entrada" id="cSolic" data-c="cSolic" value="${esc(f.solic)}" placeholder="Jefe o enfermera que reportó"></div>
-    <div style="margin-top:10px" id="pFalla"><label class="lab" for="cFalla">Descripción de la falla</label><textarea class="entrada" id="cFalla" data-c="cFalla" placeholder="Qué pasó">${esc(f.falla)}</textarea></div>
-    <div style="margin-top:10px"><label class="lab" for="cTrab">Trabajo realizado</label><textarea class="entrada" id="cTrab" data-c="cTrab" placeholder="Qué se hizo">${esc(f.trabajo)}</textarea></div>
+    ${bloqueLista('solic', '', 'Solicitado por', false, '', true)}
+    ${bloqueLista('falla', '', 'Descripción de la falla', false)}
+    ${bloqueLista('trabajo', '', 'Trabajo realizado', true, 'Marca todo lo que se hizo.', true)}
     <div class="etq">Material usado</div><datalist id="lMat">${mats.map(m => `<option value="${esc(m)}">`).join('')}</datalist>
     ${f.mats.map((m, i) => `<div class="mat-fila"><input class="entrada" list="lMat" data-c="cMat" data-i="${i}" value="${esc(m[0])}" placeholder="Material" aria-label="Material ${i + 1}"><input class="entrada" type="number" min="0" step="any" data-c="cCant" data-i="${i}" value="${esc(m[1])}" placeholder="Cant." aria-label="Cantidad ${i + 1}"><button type="button" data-a="quitarMat" data-i="${i}" aria-label="Quitar">${ic('remove')}</button></div>`).join('')}
     ${f.mats.length < 6 ? `<button type="button" class="mas" data-a="agregarMat" style="margin:0">${ic('add', 's')}Agregar material</button>` : ''}
@@ -898,7 +996,8 @@ async function guardar() {
   const r = buscarFila(sel.tipo, sel.n); if (!r) return;
   const tipoHoja = HOJA_TIPO[sel.tipo];
   const fotos = f.fotos.map(p => ({ mime: p.mime, datos: p.datos }));
-  const base = { accion: 'registrar', tipo: tipoHoja, f: r.f, n: r.n, desc: descTarea(sel.tipo, r), tec: f.tec, obs: f.obs.trim(), fotos };
+  const base = { accion: 'registrar', tipo: tipoHoja, f: r.f, n: r.n, desc: descTarea(sel.tipo, r), tec: f.tec, obs: textoObs(f), fotos };
+  if (f.add) return falta('terminar de agregar el texto a la lista (o Cancelar)', '#frNuevo');
   if (f.res === 'evid') {
     if (!fotos.length && !base.obs) return falta('agregar al menos una foto', '#zona');
     base.resultado = 'solo-evidencia';
@@ -925,6 +1024,7 @@ async function guardar() {
     if (f.motivo === 'Otro') base.obs = ('Motivo: ' + f.motivoOtro.trim() + (base.obs ? '. ' + base.obs : ''));
     base.nueva = f.nuevaModo === 'sin' ? '' : f.nueva;
   }
+  ls.set('ult:' + f.clave, f.sel.obs || []);
   if (f.tec && !S.tec) { /* recuerda el técnico de este computador la primera vez */ S.tec = f.tec; ls.set('tec', f.tec); }
   await encolar(S.sede, base);
   aviso(S.sinRed ? 'Guardado en este equipo. Se sube cuando vuelva el internet.' : 'Registro guardado');
@@ -933,11 +1033,12 @@ async function guardar() {
 }
 async function guardarCorr() {
   const f = S.form;
+  if (f.add) return falta('terminar de agregar el texto a la lista (o Cancelar)', '#frNuevo');
   if (!f.serv.trim()) return falta('el servicio', '#pServ');
-  if (!f.falla.trim()) return falta('la descripción de la falla', '#pFalla');
+  if (!(f.sel.falla || []).length) return falta('la descripción de la falla', '#pL-falla');
   if (!f.tec) return falta('elegir el técnico', '#pTec');
   const datos = {
-    ticket: f.ticket.trim(), fecha: f.fecha || hoy(), solic: f.solic.trim(), serv: f.serv.trim(), hab: f.hab.trim(), falla: f.falla.trim(), trabajo: f.trabajo.trim(),
+    ticket: f.ticket.trim(), fecha: f.fecha || hoy(), solic: (f.sel.solic || [])[0] || '', serv: f.serv.trim(), hab: f.hab.trim(), falla: (f.sel.falla || [])[0] || '', trabajo: (f.sel.trabajo || []).join('. '),
     mats: f.mats.filter(m => String(m[0]).trim()).map(m => [String(m[0]).trim(), num(m[1])]), tec: f.tec, estado: f.estado,
     fCierre: f.estado === 'Cerrado' ? (f.fCierre || hoy()) : '', obs: f.obs.trim()
   };
@@ -980,6 +1081,12 @@ document.addEventListener('click', e => {
     case 'cambiarReg': f.res = null; pintarPanel(); break;
     case 'verReg': f.res = 'ver'; pintarPanel(); break;
     case 'guardar': guardar(); break;
+    case 'frSel': elegir(b.dataset.campo, b.dataset.v); pintarPanel(); break;
+    case 'frAdd': f.add = { campo: b.dataset.campo, clave: b.dataset.campo === 'obs' ? f.clave : '', txt: b.dataset.q || '', sim: '' }; pintarPanel(); setTimeout(() => { const i = $('#frNuevo'); if (i) { i.focus(); i.scrollIntoView({ block: 'center' }); } }, 50); break;
+    case 'frCancelar': f.add = null; pintarPanel(); break;
+    case 'frGuardar': guardarFrecuente(false); break;
+    case 'frIgual': guardarFrecuente(true); break;
+    case 'frUsar': elegir(f.add.campo, f.add.sim, true); f.add = null; pintarPanel(); break;
     case 'guardarCorr': guardarCorr(); break;
     case 'agregarMat': f.mats.push(['', '']); pintarPanel(); break;
     case 'quitarMat': f.mats.splice(+b.dataset.i, 1); if (!f.mats.length) f.mats.push(['', '']); pintarPanel(); break;
@@ -1004,6 +1111,8 @@ document.addEventListener('input', e => {
   if (!f) return;
   const map = { fObs: 'obs', fMotOtro: 'motivoOtro', cTicket: 'ticket', cSolic: 'solic', cServ: 'serv', cHab: 'hab', cFalla: 'falla', cTrab: 'trabajo', cObs: 'obs' };
   if (map[c]) { f[map[c]] = t.value; if (c === 'fMotOtro') { const l = $('#pMotivo .listo'); if (l) l.classList.toggle('on', !!t.value.trim()); } return; }
+  if (c === 'frNuevo') { f.add.txt = t.value; if (f.add.sim) { f.add.sim = ''; } return; }
+  if (c === 'frBusca') { f.busq[t.dataset.campo] = t.value; clearTimeout(t._t); const campo = t.dataset.campo; t._t = setTimeout(() => { pintarPanel(); const i = $('[data-c="frBusca"][data-campo="' + campo + '"]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 200); return; }
   if (c === 'fTecTxt') { f.tec = t.value.trim(); const l = $('#pTec .listo'); if (l) l.classList.toggle('on', !!f.tec); return; }
   if (c === 'cMat') { f.mats[+t.dataset.i][0] = t.value; return; }
   if (c === 'cCant') { f.mats[+t.dataset.i][1] = t.value; return; }

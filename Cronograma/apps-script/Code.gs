@@ -23,6 +23,8 @@ const FILA_ENC = 6;
 const FILA_DATOS = 7;
 const CARPETA_RAIZ = 'Evidencias cronograma gases';
 const HOJA_EVID = 'Evidencias (app)';
+const HOJA_FREC = 'Frecuentes (app)';
+const VERSION_SERVIDOR = 2;
 
 /* Columnas que la app agrega al final de cada pestaña (si no existen) */
 const TIPOS = {
@@ -56,6 +58,7 @@ function doPost(e) {
     let r;
     if (b.accion === 'registrar') r = registrar(b);
     else if (b.accion === 'correctivo') r = guardarCorrectivo(b);
+    else if (b.accion === 'frecuente') r = agregarFrecuente(b);
     else r = { ok: false, error: 'Acción desconocida' };
     if (b.id && r.ok) { try { cache.put('reg:' + b.id, JSON.stringify(r), 21600); } catch (x) { cache.put('reg:' + b.id, JSON.stringify({ ok: true, repetido: true }), 21600); } }
     return json(r);
@@ -78,6 +81,7 @@ function configurar() {
     const ss = SpreadsheetApp.openById(SEDES[sede]);
     Object.keys(TIPOS).forEach(function(t) { mapa(ss, t, true); });
     hojaEvid(ss);
+    hojaFrec(ss);
   });
   carpeta([]);
   Logger.log('Listo: columnas agregadas en las dos hojas y carpeta "' + CARPETA_RAIZ + '" creada.');
@@ -164,7 +168,7 @@ function datos(sede) {
     if (!(t in idxPaso)) { idxPaso[t] = pasos.length; pasos.push(t); }
     return idxPaso[t];
   };
-  const out = { ok: true, sede: sede, hoy: hoyISO(), hora: ahoraTxt(), pasos: pasos };
+  const out = { ok: true, version: VERSION_SERVIDOR, sede: sede, hoy: hoyISO(), hora: ahoraTxt(), pasos: pasos };
   ['redes', 'inspecciones', 'plantas', 'correctivos'].forEach(function(t) {
     const mp = mapa(ss, t, true);
     const ult = mp.sh.getLastRow();
@@ -178,6 +182,7 @@ function datos(sede) {
   });
   out.evid = evidencias(ss);
   out.listas = listas(ss);
+  out.frec = frecuentes(ss);
   return out;
 }
 
@@ -457,6 +462,40 @@ function guardarCorrectivo(b) {
   SpreadsheetApp.flush();
   const vals = sh.getRange(fila, 1, 1, sh.getMaxColumns()).getValues()[0];
   return { ok: true, tipo: 'correctivos', fila: leerFila('correctivos', mp, vals, fila, null), evid: evidencias(ss)['correctivos:' + d.ticket] || [] };
+}
+
+/* ============================ Textos frecuentes ============================
+ * Observaciones y textos de correctivos que se eligen de una lista para que
+ * siempre queden escritos igual. Pestaña oculta "Frecuentes (app)":
+ * Campo (obs, falla, trabajo, solic) | Clave (actividad) | Texto | Creado | Por
+ */
+function hojaFrec(ss) {
+  let sh = ss.getSheetByName(HOJA_FREC);
+  if (!sh) {
+    sh = ss.insertSheet(HOJA_FREC);
+    sh.getRange(1, 1, 1, 5).setValues([['Campo', 'Clave', 'Texto', 'Creado', 'Por']]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    sh.hideSheet();
+  }
+  return sh;
+}
+function frecuentes(ss) {
+  const sh = hojaFrec(ss);
+  if (sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues()
+    .filter(function(f) { return String(f[2]).trim(); })
+    .map(function(f) { return [String(f[0]), String(f[1]), String(f[2]).trim()]; });
+}
+/** Igual sin importar tildes, mayúsculas, espacios ni signos */
+function compara(s) { return norm(s).replace(/[^a-z0-9]/g, ''); }
+function agregarFrecuente(b) {
+  const ss = libro(b.sede);
+  const texto = String(b.texto || '').replace(/\s+/g, ' ').trim();
+  if (!texto) throw new Error('Texto vacío');
+  const lista = frecuentes(ss);
+  const ya = lista.filter(function(f) { return f[0] === b.campo && f[1] === (b.clave || '') && compara(f[2]) === compara(texto); })[0];
+  if (!ya) hojaFrec(ss).appendRow([b.campo, b.clave || '', texto, new Date(), b.tec || '']);
+  return { ok: true, tipo: 'frec', frec: frecuentes(ss), existente: ya ? ya[2] : '' };
 }
 
 /* ============================ Prueba rápida ============================ */
