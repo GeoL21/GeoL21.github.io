@@ -137,7 +137,7 @@ let k = 0;
 document.getElementById('contenido').innerHTML =
   '<nav class="secciones" aria-label="Apps">' + GRUPOS.map(g => `<section style="--n:${g.apps.length}"><h2>${esc(g.titulo)}</h2><div class="grupo">` + g.apps.map(a =>
     `<a class="app" href="${esc(a.url)}" style="animation-delay:${(k++) * 50}ms"><img src="${esc(a.icono)}" alt="" width="40" height="40"><span><b>${esc(a.nombre)}</b><small>${esc(a.detalle)}</small></span></a>`).join('') + '</div></section>').join('') + '</nav>' +
-  '<p class="nota">Software desarrollado por Jorge Ortiz · Todos los derechos reservados.</p>';
+  '<p class="nota">Software desarrollado por Jorge Ortiz</p>';
 
 
 /* Orientación de pantalla: se guarda en "apps:orient" y la leen todas las apps del portal */
