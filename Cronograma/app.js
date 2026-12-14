@@ -973,7 +973,7 @@ function panelInsp(r) {
     <div class="par"><span>Hechos</span><span>${hechos} de ${dias.length}</span></div>${r.hizo ? `<div class="par"><span>¿Se hizo? (hoja)</span><span>${esc(r.hizo)}</span></div>` : ''}${r.tec ? `<div class="par"><span>Último técnico</span><span>${esc(r.tec)}</span></div>` : ''}
     ${r.obs ? `<div style="margin-top:6px;color:var(--suave)">${esc(r.obs)}</div>` : ''}${r._pend ? `<div style="margin-top:6px;color:var(--ambar-t);font-weight:660">Guardado en este equipo, falta subirlo a la hoja.</div>` : ''}</div>` + bloquePaso(r);
   html += `<div class="etq" id="pDias">Días de la semana</div><p style="margin:-4px 4px 10px;color:var(--suave);font-size:14px">Toca un día para marcarlo: hecho → no se hizo → sin registrar.</p>
-    <div class="fichas">${dias.map(d => { const e = f.dias[d]; const fut = d > h; return `<button type="button" class="ficha dia ${e === 'hecho' ? 'hecho' : e === 'no' ? 'no' : ''}" data-a="fDia" data-d="${d}" ${fut ? 'disabled' : ''} aria-pressed="${e !== 'pend'}"><span>${DIAS_C[dow(d)]} ${+d.slice(8)}</span><small>${e === 'hecho' ? 'hecho' : e === 'no' ? 'no se hizo' : fut ? 'próximo' : 'sin registrar'}</small></button>`; }).join('')}</div>`;
+    <div class="fichas">${dias.map(d => { const e = f.dias[d]; const fut = d > h; const esHoy = d === h; return `<button type="button" class="ficha dia ${e === 'hecho' ? 'hecho' : e === 'no' ? 'no' : ''} ${esHoy && e === 'pend' ? 'toca-hoy' : ''}" ${esHoy ? 'id="dHoy"' : ''} data-a="fDia" data-d="${d}" ${fut ? 'disabled' : ''} aria-pressed="${e !== 'pend'}"><span>${esHoy ? 'Hoy · ' : ''}${DIAS_C[dow(d)]} ${+d.slice(8)}</span><small>${e === 'hecho' ? 'hecho' : e === 'no' ? 'no se hizo' : fut ? 'próximo' : esHoy ? 'toca para marcar' : 'sin registrar'}</small></button>`; }).join('')}</div>`;
   if (nuevosNo.length) {
     html += `<div class="etq" id="pMotivo">Motivo de los días que no se hizo ${listo(!!f.motivo && (f.motivo !== 'Otro' || !!f.motivoOtro))}</div><div class="fichas">${MOTIVOS.map(m => `<button type="button" class="ficha" data-a="fMot" data-m="${esc(m)}" aria-pressed="${f.motivo === m}">${f.motivo === m ? ic('check', 's') : ''}${esc(m)}</button>`).join('')}</div>
       ${f.motivo === 'Otro' ? `<input class="entrada" style="margin-top:8px" id="pMotOtro" data-c="fMotOtro" value="${esc(f.motivoOtro)}" placeholder="Escribe el motivo">` : ''}`;
@@ -1026,6 +1026,8 @@ async function guardar() {
   } else if (sel.tipo === 'insp') {
     const dias = diasInsp(r);
     const nuevosNo = dias.filter(d => f.dias[d] === 'no' && f.orig[d] !== 'no');
+    const h = hoy();
+    if (!dias.some(d => f.dias[d] !== f.orig[d]) && dias.includes(h) && f.dias[h] === 'pend') return falta('marcar el día de hoy: toca «' + DIAS_C[dow(h)] + ' ' + (+h.slice(8)) + '» hasta que quede verde (hecho) o roja (no se hizo)', '#dHoy');
     if (nuevosNo.length && !f.motivo) return falta('el motivo de los días que no se hizo', '#pMotivo');
     if (f.motivo === 'Otro' && !f.motivoOtro.trim()) return falta('escribir el motivo', '#pMotOtro');
     if (!f.tec) return falta('elegir el técnico', '#pTec');
