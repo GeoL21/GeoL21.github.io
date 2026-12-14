@@ -146,6 +146,20 @@ function diasInsp(r) {
   r._dias = out;
   return out;
 }
+/* La hoja puede convertir "2026-12-14" en fecha; aquí se vuelve a dejar como texto aaaa-mm-dd */
+function fechaTxt(x) {
+  x = String(x || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(x)) return x.slice(0, 10);
+  const m = x.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (m) return m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
+  const d = new Date(x);
+  return isNaN(d) ? x : new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+}
+function limpiarInsp(r) {
+  r.hechos = (r.hechos || []).map(fechaTxt).filter(Boolean);
+  r.noHechos = (r.noHechos || []).map(x => { const m = String(x).match(/^(.*?)\s*\((.*)\)\s*$/); return m ? fechaTxt(m[1]) + ' (' + m[2] + ')' : fechaTxt(x); });
+  return r;
+}
 function estDia(r, d) {
   if ((r.hechos || []).includes(d)) return 'hecho';
   if ((r.noHechos || []).some(x => x.slice(0, 10) === d)) return 'no';
@@ -232,6 +246,7 @@ async function cargar(sede, forzar) {
     const j = await r.json();
     if (!j.ok) throw new Error(j.error || 'El servidor no respondió bien');
     j.recibido = new Date().toISOString();
+    (j.inspecciones || []).forEach(limpiarInsp);
     S.datos[sede] = j;
     reaplicarCola(sede);
     await idb.set('datos:' + sede, j);
@@ -337,6 +352,7 @@ function aplicarResultado(c, j) {
     if (S.sel && S.sel.tipo === 'corr' && S.sel.tmp === c.id) S.sel = { tipo: 'corr', f: j.fila.f };
   } else {
     r = arr.find(x => String(x.n) === String(j.fila.n));
+    if (j.tipo === 'inspecciones') limpiarInsp(j.fila);
     if (r) { const paso = r.paso, dias = r._dias; for (const k in r) delete r[k]; Object.assign(r, j.fila, { paso, _dias: dias }); }
     d.evid[j.tipo + ':' + j.fila.n] = j.evid || [];
   }
@@ -801,9 +817,6 @@ function abrir(tipo, n, dia) {
   const tec = S.tec || r.tec || '';
   if (tipo === 'insp') {
     const dias = {}; diasInsp(r).forEach(dd => dias[dd] = estDia(r, dd));
-    const h = hoy();
-    // Al abrir desde Hoy, el día de hoy queda marcado como hecho para ahorrar un toque
-    if (dia && dia === h && dias[h] === 'pend') dias[h] = 'hecho';
     const clave = claveObs(tipo, r);
     S.form = { tipo, dias, orig: Object.assign({}, dias), motivo: '', motivoOtro: '', tec, obs: '', fotos: [], clave, sel: { obs: ultimas(clave) }, busq: {} };
   } else {

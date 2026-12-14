@@ -227,7 +227,10 @@ function leerFila(t, mp, f, nFila, paso) {
   });
 }
 
-function lista(v) { return String(v || '').split(/[;\n]+/).map(function(s) { return s.trim(); }).filter(String); }
+function lista(v) {
+  if (v instanceof Date) return [iso(v)];
+  return String(v || '').split(/[;\n]+/).map(function(s) { s = s.trim(); var m = s.match(/^(\S+)(\s*\(.*\))?$/); var f = m ? iso(m[1]) : ''; return f ? f + (m[2] || '') : s; }).filter(String);
+}
 
 function listas(ss) {
   const r = { servicios: [], materiales: [] };
@@ -374,7 +377,9 @@ function registrar(b) {
     let hizo = '';
     if (prog > 0 && hechos.length >= prog) hizo = 'Sí';
     else if (hasta && hasta < hoyISO()) hizo = hechos.length ? 'Parcial' : 'No';
-    set('Fechas realizadas', hechos.join('; '));
+    // Como texto, para que la hoja no las convierta en fecha
+    sh.getRange(fila, col(mp, 'Fechas realizadas')).setNumberFormat('@').setValue(hechos.join('; '));
+    sh.getRange(fila, col(mp, 'Días no hechos')).setNumberFormat('@');
     set('Días no hechos', noH.map(function(x) { return x.fecha + ' (' + x.motivo + ')'; }).join('; '));
     set('Días realizados', hechos.length);
     set('¿Se hizo?', hizo);
