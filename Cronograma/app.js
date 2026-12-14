@@ -8,6 +8,8 @@
 
 /* ======================= Constantes ======================= */
 const PREF = 'cronograma:';
+/* El seguimiento empieza aquí: lo programado antes no cuenta como atrasado ni entra al informe */
+const INICIO = '2026-12-14';
 const TZ = 'America/Bogota';
 const SEDES = ['Barranquilla', 'Baranoa'];
 const TECNICOS = ['Jorge Ortiz', 'Kensy Díaz'];
@@ -140,7 +142,7 @@ function diasFrec(frec) {
 function diasInsp(r) {
   if (r._dias) return r._dias;
   const ds = diasFrec(r.frec), out = [];
-  if (r.desde && r.hasta) for (let d = r.desde, i = 0; d <= r.hasta && i < 40; d = sumar(d, 1), i++) if (ds.includes(dow(d))) out.push(d);
+  if (r.desde && r.hasta) for (let d = r.desde, i = 0; d <= r.hasta && i < 40; d = sumar(d, 1), i++) if (ds.includes(dow(d)) && d >= INICIO) out.push(d);
   r._dias = out;
   return out;
 }
@@ -185,8 +187,8 @@ function itemsDelDia(dia) {
 function atrasados() {
   const d = D(); if (!d) return [];
   const h = hoy(), out = [];
-  ['redes', 'plantas'].forEach(tipo => d[tipo].forEach(r => { const e = estRP(r); if (abierta(e) && efectiva(r) && efectiva(r) < h) out.push(itemRP(tipo, r)); }));
-  d.inspecciones.forEach(r => { if (!r.hizo && r.hasta && r.hasta < h) { const it = itemInsp(r); it.fecha = r.hasta; out.push(it); } });
+  ['redes', 'plantas'].forEach(tipo => d[tipo].forEach(r => { const e = estRP(r); if (abierta(e) && efectiva(r) && efectiva(r) >= INICIO && efectiva(r) < h) out.push(itemRP(tipo, r)); }));
+  d.inspecciones.forEach(r => { if (!r.hizo && r.hasta && r.hasta < h && diasInsp(r).length) { const it = itemInsp(r); it.fecha = r.hasta; out.push(it); } });
   return out.sort((a, b) => a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : 0);
 }
 function cargaDia(dia, sinK) {
@@ -269,7 +271,7 @@ function aplicarLocal(c) {
   if (b.tipo === 'inspecciones') {
     r.hechos = b.hechos.slice(); r.noHechos = b.noHechos.map(x => x.fecha + ' (' + x.motivo + ')');
     r.diasReal = r.hechos.length;
-    if (r.diasProg && r.hechos.length >= r.diasProg) r.hizo = 'Sí';
+    if (r.hechos.length >= (b.prog || r.diasProg)) r.hizo = 'Sí';
     else if (r.hasta < hoy()) r.hizo = r.hechos.length ? 'Parcial' : 'No';
     else r.hizo = '';
   } else if (b.resultado === 'si') { r.hizo = 'Sí'; r.fEjec = b.fecha; }
@@ -471,11 +473,13 @@ function filaItem(it, modo) {
     if (e === 'hecho') { cls = 'verde'; dato = `<span class="dato ok">${ic('verified-fill')}Realizado</span>`; }
     else if (e === 'no') { cls = 'gris'; dato = `<span class="dato">No realizado</span>`; }
     else if (e === 'parcial') { cls = 'ambar'; dato = `<span class="dato ambar">Parcial</span>`; }
+    else if (it.fecha < INICIO) { cls = 'gris'; dato = `<span class="dato">Antes del inicio</span>`; }
     else if (it.fecha < h) { cls = 'rojo'; dato = `<span class="dato rojo">${difDias(it.fecha, h)} d atrasado</span>`; }
     else if (e === 'reprog') { dato = `<span class="dato">Reprogramado</span>`; }
     if (abierta(e)) btn = `<span class="pill">Registrar</span>`;
   }
-  if (it.tipo === 'insp' && it.est !== 'hecho' && it.est !== 'no') btn = `<span class="pill">Registrar</span>`;
+  if (it.tipo === 'insp' && !it.total) { cls = 'gris'; dato = `<span class="dato">Antes del inicio</span>`; btn = ''; }
+  else if (it.tipo === 'insp' && it.est !== 'hecho' && it.est !== 'no') btn = `<span class="pill">Registrar</span>`;
   let st = esc(it.st);
   if (modo === 'atr' || modo === 'lista') st = esc(it.tipo === 'insp' ? 'Semana ' + fCorta(r.desde) + ' – ' + fCorta(r.hasta) + ' · ' + r.area : 'Programado ' + fDia(it.fecha) + (it.est === 'reprog' ? ' (reprogramado)' : '') + ' · ' + it.st);
   if (r._pend) st += ' · <b>sin subir</b>';
@@ -531,7 +535,7 @@ function materialDe(a, b, conAtr) {
   d.redes.forEach(r => {
     if (!abierta(estRP(r))) return;
     const ef = efectiva(r);
-    if ((ef >= a && ef <= b) || (conAtr && ef < hoy())) { (r.mat || []).forEach((v, i) => tot[i] += num(v)); tareas.push(r); }
+    if ((ef >= a && ef <= b) || (conAtr && ef < hoy() && ef >= INICIO)) { (r.mat || []).forEach((v, i) => tot[i] += num(v)); tareas.push(r); }
   });
   return { tot, tareas };
 }
@@ -569,11 +573,12 @@ function vistaCrono() {
   let items;
   if (f.tipo === 'insp') items = d.inspecciones.filter(r => f.mes === 'todos' || (r.desde || '').slice(0, 7) === f.mes || (r.hasta || '').slice(0, 7) === f.mes).map(r => { const it = itemInsp(r); it.fecha = r.desde; return it; });
   else items = d[f.tipo].filter(r => f.mes === 'todos' || (r.fecha || '').slice(0, 7) === f.mes || (efectiva(r) || '').slice(0, 7) === f.mes).map(r => itemRP(f.tipo, r));
-  const cuenta = { todos: items.length, pend: 0, atr: 0, hecho: 0, no: 0, reprog: 0 };
+  const cuenta = { todos: items.length, pend: 0, atr: 0, hecho: 0, no: 0, reprog: 0, antes: 0 };
   const clase = it => {
-    if (it.tipo === 'insp') { const r = it.r; if (norm(r.hizo) === 'si') return 'hecho'; if (r.hizo) return 'no'; return r.hasta < h ? 'atr' : 'pend'; }
+    if (it.tipo === 'insp') { const r = it.r; if (norm(r.hizo) === 'si') return 'hecho'; if (r.hizo) return 'no'; if (!diasInsp(r).length) return 'antes'; return r.hasta < h ? 'atr' : 'pend'; }
     if (it.est === 'hecho') return 'hecho';
     if (it.est === 'no' || it.est === 'parcial') return 'no';
+    if (it.fecha < INICIO) return 'antes';
     if (it.fecha < h) return 'atr';
     return it.est === 'reprog' ? 'reprog' : 'pend';
   };
@@ -616,7 +621,7 @@ function calcInforme(mes) {
   const d = D(), h = hoy();
   const res = {};
   ['redes', 'plantas'].forEach(t => {
-    const rs = d[t].filter(r => (r.fecha || '').slice(0, 7) === mes);
+    const rs = d[t].filter(r => (r.fecha || '').slice(0, 7) === mes && r.fecha >= INICIO);
     const o = { prog: rs.length, hecho: 0, reprog: 0, no: 0, parcial: 0, pend: 0, atr: 0, venc: 0 };
     rs.forEach(r => {
       const e = estRP(r);
@@ -639,7 +644,7 @@ function calcInforme(mes) {
   ins.pct = ins.venc ? Math.round(ins.hecho / ins.venc * 100) : null;
   res.insp = ins;
   const motivos = {};
-  ['redes', 'plantas'].forEach(t => d[t].forEach(r => { if ((r.fecha || '').slice(0, 7) === mes && r.motivo) motivos[r.motivo] = (motivos[r.motivo] || 0) + 1; }));
+  ['redes', 'plantas'].forEach(t => d[t].forEach(r => { if ((r.fecha || '').slice(0, 7) === mes && r.fecha >= INICIO && r.motivo) motivos[r.motivo] = (motivos[r.motivo] || 0) + 1; }));
   d.inspecciones.forEach(r => (r.noHechos || []).forEach(x => { if (x.slice(0, 7) === mes) { const m = (x.match(/\((.*)\)/) || [])[1] || 'Sin motivo'; motivos[m] = (motivos[m] || 0) + 1; } }));
   const cor = d.correctivos.filter(c => (c.fecha || '').slice(0, 7) === mes);
   const cerr = cor.filter(c => c.estado === 'Cerrado' && c.fCierre);
@@ -669,7 +674,7 @@ function vistaInf() {
     <div class="secc">Detalle por cronograma</div>
     <table class="tabla"><thead><tr><th>Cronograma</th><th>Programadas</th><th>Realizadas</th><th>Reprogramadas</th><th>No / parcial</th><th>Pendientes</th><th>Cumplimiento</th></tr></thead><tbody>
       ${fila('Redes de gases', R.redes)}${fila('Inspecciones (días)', R.insp, true)}${fila('Plantas', R.plantas)}</tbody></table>
-    <p style="margin:8px;color:var(--suave);font-size:13px">Cumplimiento = realizadas ÷ programadas hasta hoy.</p>
+    <p style="margin:8px;color:var(--suave);font-size:13px">Cumplimiento = realizadas ÷ programadas hasta hoy. Cuenta desde el ${esc(fLarga(INICIO).toLowerCase())} de ${INICIO.slice(0, 4)}, cuando empezó el seguimiento con la app.</p>
     <div class="secc">Motivos de lo que no se hizo<small>${R.motivos.reduce((s, m) => s + m[1], 0)}</small></div>
     ${R.motivos.length ? `<div class="grupo">${R.motivos.map(([m, n]) => `<div class="fila" style="min-height:52px"><span class="txt"><span class="t" style="font-size:16px">${esc(m)}</span></span><span class="dato">${n}</span></div>`).join('')}</div>` : '<div class="vacio">Sin motivos registrados este mes</div>'}
     <div class="secc">Correctivos</div>
@@ -691,6 +696,7 @@ function vistaAjustes() {
       ${otro ? `<p style="margin:8px 4px;color:var(--suave)">Ahora: ${esc(S.tec)}</p>` : ''}
     <div class="etq">Pantalla</div><div class="fichas" id="orient">${[['auto', 'Automática'], ['v', 'Vertical'], ['h', 'Horizontal']].map(([k, t]) => `<button type="button" class="ficha" data-a="orient" data-o="${k}" aria-pressed="${orient === k}">${orient === k ? ic('check', 's') : ''}${t}</button>`).join('')}</div>
     <p style="margin:8px 4px;color:var(--suave);font-size:14px">Automática: si el monitor está parado se usa la vista vertical; si está acostado, la horizontal con el panel de registro siempre abierto a la derecha. Se comparte con las demás apps del portal.</p>
+    <div class="etq">Inicio del seguimiento</div><div class="info">${esc(fLarga(INICIO))} de ${INICIO.slice(0, 4)}. Lo programado antes de esa fecha no cuenta como atrasado ni entra en el informe (en la hoja queda como estaba).</div>
     <div class="etq">Datos</div><div class="info">
       <div class="par"><span>Última lectura de ${esc(S.sede)}</span><span>${d && d.recibido ? esc(cuando(new Date(d.recibido).toLocaleString('sv-SE', { timeZone: TZ }).replace(' ', 'T').slice(0, 16))) : '—'}</span></div>
       <div class="par"><span>Registros por subir</span><span>${S.cola.length}</span></div>
@@ -1012,6 +1018,7 @@ async function guardar() {
     if (!f.tec) return falta('elegir el técnico', '#pTec');
     const mot = f.motivo === 'Otro' ? f.motivoOtro.trim() : f.motivo;
     const prevNo = {}; (r.noHechos || []).forEach(x => prevNo[x.slice(0, 10)] = (x.match(/\((.*)\)/) || [])[1] || '');
+    base.prog = dias.length;
     base.hechos = dias.filter(d => f.dias[d] === 'hecho');
     base.noHechos = dias.filter(d => f.dias[d] === 'no').map(d => ({ fecha: d, motivo: prevNo[d] || mot }));
     base.nuevosNo = nuevosNo.map(d => ({ fecha: d, motivo: mot }));

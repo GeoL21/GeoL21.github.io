@@ -24,7 +24,7 @@ const FILA_DATOS = 7;
 const CARPETA_RAIZ = 'Evidencias cronograma gases';
 const HOJA_EVID = 'Evidencias (app)';
 const HOJA_FREC = 'Frecuentes (app)';
-const VERSION_SERVIDOR = 2;
+const VERSION_SERVIDOR = 3;
 
 /* Columnas que la app agrega al final de cada pestaña (si no existen) */
 const TIPOS = {
@@ -368,7 +368,8 @@ function registrar(b) {
   if (t === 'inspecciones') {
     const hechos = (b.hechos || []).slice().sort();
     const noH = (b.noHechos || []).slice().sort(function(a, c) { return a.fecha < c.fecha ? -1 : 1; });
-    const prog = num(get('Días programados'));
+    // Días que cuentan (la app no cuenta los anteriores al inicio del seguimiento)
+    const prog = b.prog > 0 ? b.prog : num(get('Días programados'));
     const hasta = iso(get('Hasta'));
     let hizo = '';
     if (prog > 0 && hechos.length >= prog) hizo = 'Sí';
