@@ -283,6 +283,7 @@ function aplicarLocal(c) {
 async function encolar(sede, body) {
   const c = { id: uid(), sede, body: Object.assign({ id: '' }, body), creado: new Date().toISOString() };
   c.body.id = c.id;
+  c.body.sede = sede;
   S.cola.push(c);
   aplicarLocal(c);
   await idb.set('cola', S.cola);
@@ -298,6 +299,7 @@ async function procesarCola() {
   try {
     while (S.cola.length) {
       const c = S.cola[0];
+      c.body.sede = c.sede; // la sede va siempre (los pendientes guardados antes no la llevaban)
       let j;
       try {
         const r = await fetch(URL_APPS_SCRIPT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(c.body) });
