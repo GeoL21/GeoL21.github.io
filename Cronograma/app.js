@@ -160,6 +160,9 @@ function limpiarInsp(r) {
   r.noHechos = (r.noHechos || []).map(x => { const m = String(x).match(/^(.*?)\s*\((.*)\)\s*$/); return m ? fechaTxt(m[1]) + ' (' + m[2] + ')' : fechaTxt(x); });
   return r;
 }
+/* Llenado de formatos: cada día lleva una lista de formatos (vienen en «Área / alcance» separados por « · ») */
+const esFormatos = r => norm(r.act).startsWith('llenado de formatos');
+const listaFmt = r => String(r.area || '').split('·').map(x => x.trim()).filter(Boolean);
 function estDia(r, d) {
   if ((r.hechos || []).includes(d)) return 'hecho';
   if ((r.noHechos || []).some(x => x.slice(0, 10) === d)) return 'no';
@@ -293,6 +296,7 @@ function aplicarLocal(c) {
   if (b.tec) r.tec = b.tec;
   if (b.tipo === 'inspecciones') {
     r.hechos = b.hechos.slice(); r.noHechos = b.noHechos.map(x => x.fecha + ' (' + x.motivo + ')');
+    if (b.formatos) r.formatos = JSON.parse(JSON.stringify(b.formatos));
     r.diasReal = r.hechos.length;
     if (r.hechos.length >= (b.prog || r.diasProg)) r.hizo = 'Sí';
     else if (r.hasta < hoy()) r.hizo = r.hechos.length ? 'Parcial' : 'No';
@@ -490,6 +494,7 @@ function filaItem(it, modo) {
     if (modo === 'atr') { cls = 'rojo'; dato = `<span class="dato rojo">${it.hechos} de ${it.total} días</span>`; }
     else if (it.est === 'hecho') { cls = 'verde'; dato = `<span class="dato ok">${ic('verified-fill')}Hecho</span>`; }
     else if (it.est === 'no') { cls = 'gris'; dato = `<span class="dato">No se hizo</span>`; }
+    else if (it.dia && esFormatos(r) && ((r.formatos || {})[it.dia] || []).length) { const ok = r.formatos[it.dia], fl = listaFmt(r).filter(x => !ok.includes(x)); cls = 'ambar'; dato = `<span class="dato ambar">${ok.length} de ${listaFmt(r).length} formatos</span>`; it.st = 'Falta: ' + fl.join(', '); }
     else if (it.dia && it.dia < h) { cls = 'ambar'; dato = `<span class="dato ambar">Sin registrar</span>`; }
     else dato = `<span class="dato">${it.hechos} de ${it.total} días</span>`;
   } else {
@@ -826,7 +831,10 @@ function abrir(tipo, n, dia) {
   if (tipo === 'insp') {
     const dias = {}; diasInsp(r).forEach(dd => dias[dd] = estDia(r, dd));
     const clave = claveObs(tipo, r);
-    S.form = { tipo, dias, orig: Object.assign({}, dias), motivo: '', motivoOtro: '', tec, obs: '', fotos: [], clave, sel: { obs: ultimas(clave) }, busq: {} };
+    const ds = diasInsp(r), hh = hoy();
+    const diaF = dia && ds.includes(dia) ? dia : ds.includes(hh) ? hh : (ds.filter(d => d < hh && dias[d] === 'pend').pop() || ds[0] || '');
+    const fmt = {}; Object.keys(r.formatos || {}).forEach(k => fmt[k] = r.formatos[k].slice());
+    S.form = { tipo, dias, orig: Object.assign({}, dias), fmt, fmtOrig: JSON.stringify(fmt), diaF, motivo: '', motivoOtro: '', tec, obs: '', fotos: [], clave, sel: { obs: ultimas(clave) }, busq: {} };
   } else {
     const e = estRP(r);
     const clave = claveObs(tipo, r);
@@ -976,11 +984,12 @@ function panelInsp(r) {
   const hechos = dias.filter(d => f.dias[d] === 'hecho').length;
   const sub = 'Semana ' + esc(fCorta(r.desde)) + ' – ' + esc(fCorta(r.hasta)) + ' · ' + esc(r.frec.toLowerCase()) + ' · ' + fmtN(r.min) + ' min cada vez';
   const previas = evidDe('insp', r.n);
-  const cambio = dias.some(d => f.dias[d] !== f.orig[d]);
+  const cambio = dias.some(d => f.dias[d] !== f.orig[d]) || JSON.stringify(f.fmt) !== f.fmtOrig;
   let html = cabPanel('insp', r.act, sub) + `<div class="info"><div class="par"><span>Alcance</span><span>${esc(r.area)}</span></div><div class="par"><span>Días programados</span><span>${r.diasProg || dias.length}</span></div>
     <div class="par"><span>Hechos</span><span>${hechos} de ${dias.length}</span></div>${r.hizo ? `<div class="par"><span>¿Se hizo? (hoja)</span><span>${esc(r.hizo)}</span></div>` : ''}${r.tec ? `<div class="par"><span>Último técnico</span><span>${esc(r.tec)}</span></div>` : ''}
     ${r.obs ? `<div style="margin-top:6px;color:var(--suave)">${esc(r.obs)}</div>` : ''}${r._pend ? `<div style="margin-top:6px;color:var(--ambar-t);font-weight:660">Guardado en este equipo, falta subirlo a la hoja.</div>` : ''}</div>` + bloquePaso(r);
-  html += `<div class="etq" id="pDias">Días de la semana</div><p style="margin:-4px 4px 10px;color:var(--suave);font-size:14px">Toca un día para marcarlo: hecho → no se hizo → sin registrar.</p>
+  if (esFormatos(r)) html += bloqueFormatos(r);
+  else html += `<div class="etq" id="pDias">Días de la semana</div><p style="margin:-4px 4px 10px;color:var(--suave);font-size:14px">Toca un día para marcarlo: hecho → no se hizo → sin registrar.</p>
     <div class="fichas">${dias.map(d => { const e = f.dias[d]; const fut = d > h; const esHoy = d === h; return `<button type="button" class="ficha dia ${e === 'hecho' ? 'hecho' : e === 'no' ? 'no' : ''} ${esHoy && e === 'pend' ? 'toca-hoy' : ''}" ${esHoy ? 'id="dHoy"' : ''} data-a="fDia" data-d="${d}" ${fut ? 'disabled' : ''} aria-pressed="${e !== 'pend'}"><span>${esHoy ? 'Hoy · ' : ''}${DIAS_C[dow(d)]} ${+d.slice(8)}</span><small>${e === 'hecho' ? 'hecho' : e === 'no' ? 'no se hizo' : fut ? 'próximo' : esHoy ? 'toca para marcar' : 'sin registrar'}</small></button>`; }).join('')}</div>`;
   if (nuevosNo.length) {
     html += `<div class="etq" id="pMotivo">Motivo de los días que no se hizo ${listo(!!f.motivo && (f.motivo !== 'Otro' || !!f.motivoOtro))}</div><div class="fichas">${MOTIVOS.map(m => `<button type="button" class="ficha" data-a="fMot" data-m="${esc(m)}" aria-pressed="${f.motivo === m}">${f.motivo === m ? ic('check', 's') : ''}${esc(m)}</button>`).join('')}</div>
@@ -989,6 +998,27 @@ function panelInsp(r) {
   html += bloqueTec(f) + bloqueFotos(previas) + bloqueObs(f, 'Ej.: generador B con alarma de presión baja') + `
     <button type="button" class="accion" data-a="guardar">${ic('upload')}${cambio ? 'Guardar registro' : 'Guardar'}</button>`;
   return html;
+}
+
+function bloqueFormatos(r) {
+  const f = S.form, h = hoy(), dias = diasInsp(r), lst = listaFmt(r);
+  const d = f.diaF;
+  let html = `<div class="etq" id="pDias">Día</div><div class="fichas">${dias.map(x => {
+    const e = f.dias[x], n = (f.fmt[x] || []).length, fut = x > h, esHoy = x === h;
+    const cls = e === 'hecho' ? 'hecho' : e === 'no' ? 'no' : n ? 'parcial' : '';
+    return `<button type="button" class="ficha dia ${cls}" data-a="fDiaF" data-d="${x}" ${fut ? 'disabled' : ''} aria-pressed="${x === d}" style="${x === d ? 'outline:3px solid var(--prin);outline-offset:1px' : ''}"><span>${esHoy ? 'Hoy · ' : ''}${DIAS_C[dow(x)]} ${+x.slice(8)}</span><small>${e === 'hecho' ? 'completo' : e === 'no' ? 'no se llenó' : fut ? 'próximo' : n ? n + ' de ' + lst.length : 'sin registrar'}</small></button>`;
+  }).join('')}</div>`;
+  if (!d) return html;
+  const sel = f.fmt[d] || [];
+  html += `<div class="etq" id="pFmt">Formatos del ${esc(fLarga(d).toLowerCase())} ${listo(f.dias[d] === 'hecho')}</div><div class="grupo">` +
+    lst.map(t => { const on = sel.includes(t); return `<button type="button" class="fila op ${on ? 'on' : ''}" style="min-height:56px;animation:none" data-a="fFmt" data-v="${esc(t)}" aria-pressed="${on}"><span class="caja">${on ? ic('check', 's') : ''}</span><span class="txt" style="font-size:16px">${esc(t)}</span></button>`; }).join('') + `</div>
+    <button type="button" class="mas" style="margin:6px 0 0" data-a="fFmtNo">${f.dias[d] === 'no' ? ic('close', 's') + 'Quitar «no se llenó»' : ic('block', 's') + 'Ese día no se llenó ningún formato'}</button>`;
+  return html;
+}
+function recalcFmt(r, d) {
+  const f = S.form, n = (f.fmt[d] || []).length, tot = listaFmt(r).length;
+  if (n && n >= tot) f.dias[d] = 'hecho';
+  else if (f.dias[d] !== 'no' || n) f.dias[d] = 'pend';
 }
 
 function panelCorr() {
@@ -1035,13 +1065,15 @@ async function guardar() {
     const dias = diasInsp(r);
     const nuevosNo = dias.filter(d => f.dias[d] === 'no' && f.orig[d] !== 'no');
     const h = hoy();
-    if (!dias.some(d => f.dias[d] !== f.orig[d]) && dias.includes(h) && f.dias[h] === 'pend') return falta('marcar el día de hoy: toca «' + DIAS_C[dow(h)] + ' ' + (+h.slice(8)) + '» hasta que quede verde (hecho) o roja (no se hizo)', '#dHoy');
+    if (esFormatos(r) && JSON.stringify(f.fmt) === f.fmtOrig && !dias.some(d => f.dias[d] !== f.orig[d])) return falta('marcar los formatos que llenaste', '#pFmt');
+    if (!esFormatos(r) && !dias.some(d => f.dias[d] !== f.orig[d]) && dias.includes(h) && f.dias[h] === 'pend') return falta('marcar el día de hoy: toca «' + DIAS_C[dow(h)] + ' ' + (+h.slice(8)) + '» hasta que quede verde (hecho) o roja (no se hizo)', '#dHoy');
     if (nuevosNo.length && !f.motivo) return falta('el motivo de los días que no se hizo', '#pMotivo');
     if (f.motivo === 'Otro' && !f.motivoOtro.trim()) return falta('escribir el motivo', '#pMotOtro');
     if (!f.tec) return falta('elegir el técnico', '#pTec');
     const mot = f.motivo === 'Otro' ? f.motivoOtro.trim() : f.motivo;
     const prevNo = {}; (r.noHechos || []).forEach(x => prevNo[x.slice(0, 10)] = (x.match(/\((.*)\)/) || [])[1] || '');
     base.prog = dias.length;
+    if (esFormatos(r)) base.formatos = f.fmt;
     base.hechos = dias.filter(d => f.dias[d] === 'hecho');
     base.noHechos = dias.filter(d => f.dias[d] === 'no').map(d => ({ fecha: d, motivo: prevNo[d] || mot }));
     base.nuevosNo = nuevosNo.map(d => ({ fecha: d, motivo: mot }));
@@ -1108,6 +1140,9 @@ document.addEventListener('click', e => {
     case 'fNueva': if (b.dataset.d === 'sin' || b.dataset.d === 'otra') { f.nuevaModo = b.dataset.d; f.nueva = ''; } else { f.nuevaModo = 'sug'; f.nueva = b.dataset.d; } pintarPanel(); break;
     case 'fTec': f.tec = b.dataset.t; f._tecOtro = false; pintarPanel(); break;
     case 'fTecOtro': f._tecOtro = true; if (TECNICOS.includes(f.tec)) f.tec = ''; pintarPanel(); setTimeout(() => { const i = $('[data-c="fTecTxt"]'); i && i.focus(); }, 50); break;
+    case 'fDiaF': f.diaF = b.dataset.d; pintarPanel(); break;
+    case 'fFmt': { const r = buscarFila('insp', S.sel.n); const d = f.diaF; const arr = f.fmt[d] || (f.fmt[d] = []); const i = arr.indexOf(b.dataset.v); if (i >= 0) arr.splice(i, 1); else arr.push(b.dataset.v); if (!arr.length) delete f.fmt[d]; if (f.dias[d] === 'no') f.dias[d] = 'pend'; recalcFmt(r, d); pintarPanel(); break; }
+    case 'fFmtNo': { const d = f.diaF; if (f.dias[d] === 'no') f.dias[d] = 'pend'; else { f.dias[d] = 'no'; delete f.fmt[d]; } pintarPanel(); break; }
     case 'fDia': { const d = b.dataset.d; f.dias[d] = f.dias[d] === 'pend' ? 'hecho' : f.dias[d] === 'hecho' ? 'no' : 'pend'; pintarPanel(); break; }
     case 'quitarFoto': f.fotos.splice(+b.dataset.i, 1); pintarPanel(); break;
     case 'soloEvid': f.res = 'evid'; pintarPanel(); break;

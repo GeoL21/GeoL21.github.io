@@ -24,12 +24,12 @@ const FILA_DATOS = 7;
 const CARPETA_RAIZ = 'Evidencias cronograma gases';
 const HOJA_EVID = 'Evidencias (app)';
 const HOJA_FREC = 'Frecuentes (app)';
-const VERSION_SERVIDOR = 3;
+const VERSION_SERVIDOR = 4;
 
 /* Columnas que la app agrega al final de cada pestaña (si no existen) */
 const TIPOS = {
   redes: { hoja: 'Detalle redes', extra: ['Técnico', 'Evidencias', 'Registrado el'] },
-  inspecciones: { hoja: 'Detalle inspecciones', extra: ['Fechas realizadas', 'Días no hechos', 'Técnico', 'Evidencias', 'Registrado el'] },
+  inspecciones: { hoja: 'Detalle inspecciones', extra: ['Fechas realizadas', 'Días no hechos', 'Técnico', 'Evidencias', 'Registrado el', 'Formatos por día'] },
   plantas: { hoja: 'Detalle plantas', extra: ['Técnico', 'Evidencias', 'Registrado el'] },
   correctivos: { hoja: 'Mantenimientos correctivos', extra: ['Evidencias', 'Registrado el'], despuesDe: 'Observación' }
 };
@@ -223,10 +223,20 @@ function leerFila(t, mp, f, nFila, paso) {
   return Object.assign(comun, {
     sem: txt(g('Semana')), mes: txt(g('Mes')), desde: iso(g('Desde')), hasta: iso(g('Hasta')), act: txt(g('Actividad')), area: txt(g('Área / alcance')),
     paso: paso(g('Paso a paso para el técnico')), frec: txt(g('Frecuencia')), diasProg: num(g('Días programados')), min: num(g('Tiempo por vez (min)')),
-    diasReal: num(g('Días realizados')), hechos: lista(g('Fechas realizadas')), noHechos: lista(g('Días no hechos'))
+    diasReal: num(g('Días realizados')), hechos: lista(g('Fechas realizadas')), noHechos: lista(g('Días no hechos')), formatos: leerFormatos(g('Formatos por día'))
   });
 }
 
+/** "2026-12-16: A | B; 2026-12-17: A" → { '2026-12-16': ['A','B'], '2026-12-17': ['A'] } */
+function leerFormatos(v) {
+  const o = {};
+  String(v || '').split(';').forEach(function(p) {
+    const i = p.indexOf(':'); if (i < 0) return;
+    const f = iso(p.slice(0, i).trim()); if (!f) return;
+    o[f] = p.slice(i + 1).split('|').map(function(x) { return x.trim(); }).filter(String);
+  });
+  return o;
+}
 function lista(v) {
   if (v instanceof Date) return [iso(v)];
   return String(v || '').split(/[;\n]+/).map(function(s) { s = s.trim(); var m = s.match(/^(\S+)(\s*\(.*\))?$/); var f = m ? iso(m[1]) : ''; return f ? f + (m[2] || '') : s; }).filter(String);
@@ -382,6 +392,11 @@ function registrar(b) {
     sh.getRange(fila, col(mp, 'Días no hechos')).setNumberFormat('@');
     set('Días no hechos', noH.map(function(x) { return x.fecha + ' (' + x.motivo + ')'; }).join('; '));
     set('Días realizados', hechos.length);
+    if (b.formatos && colOpc(mp, 'Formatos por día')) {
+      const txtF = Object.keys(b.formatos).sort().filter(function(k) { return (b.formatos[k] || []).length; })
+        .map(function(k) { return k + ': ' + b.formatos[k].join(' | '); }).join('; ');
+      sh.getRange(fila, col(mp, 'Formatos por día')).setNumberFormat('@').setValue(txtF);
+    }
     set('¿Se hizo?', hizo);
     const nuevosNo = (b.nuevosNo || []).map(function(x) { return ddmm(x.fecha) + ' no se hizo: ' + x.motivo; }).join('; ');
     let o = anexarObs(txt(get('Justificación / observación')), nuevosNo);
@@ -468,6 +483,54 @@ function guardarCorrectivo(b) {
   SpreadsheetApp.flush();
   const vals = sh.getRange(fila, 1, 1, sh.getMaxColumns()).getValues()[0];
   return { ok: true, tipo: 'correctivos', fila: leerFila('correctivos', mp, vals, fila, null), evid: evidencias(ss)['correctivos:' + d.ticket] || [] };
+}
+
+/* ============================ Llenado de formatos ============================
+ * Ejecutar UNA vez: agrega en las dos sedes la actividad semanal
+ * "Llenado de formatos de gases medicinales" (lunes a viernes) desde la
+ * semana del inicio del seguimiento hasta el final del cronograma.
+ * Copia las filas de "Control de temperatura backup de cilindros" (mismas
+ * semanas y días) para que las fórmulas queden iguales. Si ya existen, no las repite.
+ */
+const ACT_FORMATOS = 'Llenado de formatos de gases medicinales';
+const LISTA_FORMATOS = ['Ronda de cilindros (cirugía)', 'Ronda diaria de tomas', 'Tanque criogénico (nivel y presión)'];
+const PASO_FORMATOS = '1. Llenar el formato de ronda de cilindros de cirugía.\n2. Llenar el formato de ronda diaria de tomas de gases medicinales.\n3. Llenar el registro del tanque criogénico (nivel y presión).\n4. Revisar que estén completos, con fecha y firmas, y archivarlos.';
+function agregarFormatos() {
+  const inicio = '2026-12-14';
+  Object.keys(SEDES).forEach(function(sede) {
+    const ss = libro(sede);
+    const mp = mapa(ss, 'inspecciones', true);
+    const sh = mp.sh;
+    const ult = sh.getLastRow();
+    const ancho = sh.getMaxColumns();
+    const vals = sh.getRange(FILA_DATOS, 1, ult - FILA_DATOS + 1, ancho).getValues();
+    const cAct = col(mp, 'Actividad'), cDesde = col(mp, 'Desde'), cHasta = col(mp, 'Hasta'), cN = col(mp, 'N°');
+    const ya = {};
+    let maxN = 0;
+    vals.forEach(function(f) {
+      maxN = Math.max(maxN, num(f[cN - 1]));
+      if (String(f[cAct - 1]).trim() === ACT_FORMATOS) ya[iso(f[cDesde - 1])] = true;
+    });
+    const bases = [];
+    vals.forEach(function(f, i) {
+      if (String(f[cAct - 1]).trim() === 'Control de temperatura backup de cilindros' && iso(f[cHasta - 1]) >= inicio && !ya[iso(f[cDesde - 1])]) bases.push(FILA_DATOS + i);
+    });
+    if (!bases.length) { Logger.log(sede + ': ya estaban'); return; }
+    let dest = ult;
+    if (sh.getMaxRows() < ult + bases.length) sh.insertRowsAfter(sh.getMaxRows(), ult + bases.length - sh.getMaxRows());
+    const limpiar = ['¿Se hizo?', 'Días realizados', 'Justificación / observación', 'Fechas realizadas', 'Días no hechos', 'Técnico', 'Evidencias', 'Registrado el', 'Formatos por día'];
+    bases.forEach(function(b) {
+      dest++; maxN++;
+      sh.getRange(b, 1, 1, ancho).copyTo(sh.getRange(dest, 1, 1, ancho));
+      sh.getRange(dest, cN).setValue(maxN);
+      sh.getRange(dest, cAct).setValue(ACT_FORMATOS);
+      sh.getRange(dest, col(mp, 'Área / alcance')).setValue(LISTA_FORMATOS.join(' · '));
+      sh.getRange(dest, col(mp, 'Paso a paso para el técnico')).setValue(PASO_FORMATOS.replace(/\\n/g, '\n'));
+      sh.getRange(dest, col(mp, 'Tiempo por vez (min)')).setValue(30);
+      limpiar.forEach(function(h) { const c = colOpc(mp, h); if (c) sh.getRange(dest, c).clearContent(); });
+    });
+    Logger.log(sede + ': ' + bases.length + ' semanas agregadas');
+  });
 }
 
 /* ============================ Textos frecuentes ============================
