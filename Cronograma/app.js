@@ -239,10 +239,15 @@ async function cargar(sede, forzar) {
     if (g) { S.datos[sede] = g; reaplicarCola(sede); if (sede === S.sede) render(); }
   }
   if (!urlOk()) return;
-  if (S.cargando && !forzar) return;
+  // Cada sede se lee por su lado: antes, si Barranquilla estaba leyendo, Baranoa nunca arrancaba
+  S.leyendo = S.leyendo || {};
+  if (S.leyendo[sede] && !forzar) return;
+  S.leyendo[sede] = true;
   S.cargando = true; pintarEstado();
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const tope = setTimeout(() => ctl && ctl.abort(), 90000);
   try {
-    const r = await fetch(URL_APPS_SCRIPT + '?accion=datos&sede=' + encodeURIComponent(sede), { cache: 'no-store' });
+    const r = await fetch(URL_APPS_SCRIPT + '?accion=datos&sede=' + encodeURIComponent(sede), { cache: 'no-store', signal: ctl ? ctl.signal : undefined });
     const j = await r.json();
     if (!j.ok) throw new Error(j.error || 'El servidor no respondió bien');
     j.recibido = new Date().toISOString();
@@ -253,11 +258,14 @@ async function cargar(sede, forzar) {
     S.sinRed = false;
     if (S.error && /servidor|leer/i.test(S.error)) S.error = '';
   } catch (e) {
-    if (e instanceof TypeError) S.sinRed = true;
-    else S.error = 'No se pudo leer la hoja: ' + e.message;
+    if (e && e.name === 'AbortError') S.error = 'La hoja de ' + sede + ' tardó demasiado en responder. Toca Reintentar.';
+    else if (e instanceof TypeError) S.sinRed = true;
+    else S.error = 'No se pudo leer la hoja de ' + sede + ': ' + e.message;
     if (!S.datos[sede]) S.datos[sede] = null;
   } finally {
-    S.cargando = false;
+    clearTimeout(tope);
+    S.leyendo[sede] = false;
+    S.cargando = Object.keys(S.leyendo).some(k => S.leyendo[k]);
     if (sede === S.sede) render();
   }
 }
