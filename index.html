@@ -15,7 +15,7 @@
 <script>/* Orientación de pantalla compartida por las apps del portal (apps:orient = auto | v | h) */(function(){var d=document.documentElement;function f(){var m='auto';try{m=localStorage.getItem('apps:orient')||'auto'}catch(e){}var v=m==='v'||(m==='auto'&&innerHeight>innerWidth&&innerWidth>=700);if(d.classList.contains('vert')!==v){d.classList.toggle('vert',v);try{dispatchEvent(new Event('orientcambio'))}catch(e){}}}f();addEventListener('resize',f);addEventListener('storage',function(e){if(e.key==='apps:orient')f()});window.aplicarOrientApps=f;})();</script>
 <style>
 /* PixelUI: copia fiel de Mornye (18 nov 2026). Superficies neutras. */
-:root{--vino:#84303F;--cont:#FFCCD4;--cont-txt:#33030F;--fondo:#FFFBFA;--alta:#EEE6E7;--alta2:#E7DCDD;--txt:#160D0E;--sec:#45343A;
+:root{--vino:#84303F;--cont:#FFCCD4;--cont-txt:#33030F;--fondo:#FFFBFA;--alta:#EEE6E7;--alta2:#E7DCDD;--txt:#000000;--sec:#45343A;
   --m3:cubic-bezier(.2,0,0,1);--m3in:cubic-bezier(.05,.7,.1,1)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--fondo);color:var(--txt);font:560 16px/1.45 "Google Sans Flex",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
