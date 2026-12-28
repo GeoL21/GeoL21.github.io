@@ -7,11 +7,11 @@
  *****************************************************************/
 
 const NOMBRE = 'cronograma';
-const VERSION = NOMBRE + '-v11';
+const VERSION = NOMBRE + '-v12';
 
 const ARCHIVOS = [
   './', 'index.html', 'app.js', 'iconos.js', 'config.js', 'manifest.webmanifest', 'logo.jpg',
-  'icon-192.png?v=20261214b', 'icon-512.png?v=20261214b', 'icon-maskable-512.png?v=20261214b'
+  'icon-192.png?v=20261228', 'icon-512.png?v=20261228', 'icon-maskable-512.png?v=20261228'
 ];
 
 self.addEventListener('install', function(event) {
