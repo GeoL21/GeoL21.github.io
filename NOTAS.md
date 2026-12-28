@@ -30,3 +30,6 @@ fondo #FFFBFA y superficies neutras #EEE6E7/#F5EEEF; el rosa #FFCCD4 solo en lo 
 Logo a la izquierda, ícono de instalar a la derecha (solo si el navegador lo permite), título 34 px y fecha · hora.
 Apps por sección (lista GRUPOS) en accesos directos de dos columnas; todo cabe sin bajar en el celular.
 Letra Google Sans Flex wght@400..900: texto 560, negritas 660–860. Verificar sin botón de volver: el logo lleva al portal.
+
+## Paleta Marfil y letras +20 (19 dic 2026, pedido por Jorge)
+Menos rosado, tirando a blanco: fondo `#FCFAF9`, tarjetas/filas `#F6F2F1`, `#EEE8E7`, barra `#F5F1F0`, resaltado de lo activo `#F1E1E3` (antes `#FFCCD4`), texto sobre él `#4A1F28`, líneas `#D4C9CA`. El vino `#84303F` y los colores de alerta no cambian. Todos los grosores de letra subieron 20 (580/680/780/880). Los íconos de las apps siguen con su círculo rosa (son imágenes).

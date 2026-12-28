@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#FFFBFA">
+<meta name="theme-color" content="#FCFAF9">
 <meta name="color-scheme" content="light">
 <title>Apps de la clínica</title>
 <link rel="manifest" href="manifest.json">
@@ -15,10 +15,10 @@
 <script>/* Orientación de pantalla compartida por las apps del portal (apps:orient = auto | v | h) */(function(){var d=document.documentElement;function f(){var m='auto';try{m=localStorage.getItem('apps:orient')||'auto'}catch(e){}var v=m==='v'||(m==='auto'&&innerHeight>innerWidth&&innerWidth>=700);if(d.classList.contains('vert')!==v){d.classList.toggle('vert',v);try{dispatchEvent(new Event('orientcambio'))}catch(e){}}}f();addEventListener('resize',f);addEventListener('storage',function(e){if(e.key==='apps:orient')f()});window.aplicarOrientApps=f;})();</script>
 <style>
 /* PixelUI: copia fiel de Mornye (18 nov 2026). Superficies neutras. */
-:root{--vino:#84303F;--cont:#FFCCD4;--cont-txt:#33030F;--fondo:#FFFBFA;--alta:#EEE6E7;--alta2:#E7DCDD;--txt:#000000;--sec:#45343A;
+:root{--vino:#84303F;--cont:#F1E1E3;--cont-txt:#4A1F28;--fondo:#FCFAF9;--alta:#EEE8E7;--alta2:#E5DFDE;--txt:#000000;--sec:#45343A;
   --m3:cubic-bezier(.2,0,0,1);--m3in:cubic-bezier(.05,.7,.1,1)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--fondo);color:var(--txt);font:560 16px/1.45 "Google Sans Flex",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+html,body{margin:0;background:var(--fondo);color:var(--txt);font:580 16px/1.45 "Google Sans Flex",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
 body{min-height:100dvh}
 :focus-visible{outline:3px solid var(--vino);outline-offset:2px}
 .todo{max-width:720px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom))}
@@ -30,17 +30,17 @@ body{min-height:100dvh}
 .icono[hidden]{display:none}
 .icono svg{width:24px;height:24px}
 .icono:active{transform:scale(.97);background:var(--alta)}
-h1{margin:36px 8px 4px;font-size:34px;line-height:42px;font-weight:860;letter-spacing:-.3px}
+h1{margin:36px 8px 4px;font-size:34px;line-height:42px;font-weight:880;letter-spacing:-.3px}
 .sub{margin:0 8px;font-size:15px;line-height:22px;color:var(--sec);font-variant-numeric:tabular-nums}
 /* Secciones con título negro y accesos directos en dos columnas */
-h2{margin:24px 8px 10px;font-size:20px;line-height:28px;font-weight:660}
+h2{margin:24px 8px 10px;font-size:20px;line-height:28px;font-weight:680}
 .grupo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .app{display:flex;align-items:center;gap:12px;min-height:64px;padding:10px 12px;border-radius:24px;background:var(--alta);text-decoration:none;color:inherit;
   transition:transform 150ms var(--m3),background 350ms var(--m3);animation:entra 450ms var(--m3in) both}
 .app:active{transform:scale(.97)}
 .app img{width:40px;height:40px;border-radius:50%;flex:none}
 .app span{min-width:0}
-.app b{display:block;font-size:15px;line-height:20px;font-weight:660}
+.app b{display:block;font-size:15px;line-height:20px;font-weight:680}
 .app small{display:block;font-size:13px;line-height:18px;color:var(--sec);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @keyframes entra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .nota{text-align:center;color:var(--sec);font-size:13px;margin-top:24px}
@@ -75,7 +75,7 @@ h2{margin:24px 8px 10px;font-size:20px;line-height:28px;font-weight:660}
   transition:opacity 200ms var(--m3),transform 450ms var(--m3in)}
 .snack.on{opacity:1;transform:none;pointer-events:auto}
 .snack span{flex:1}
-.snack button{border:0;background:none;color:#FFB3BB;font:inherit;font-weight:860;min-height:44px;padding:0 14px;border-radius:22px;cursor:pointer}
+.snack button{border:0;background:none;color:#FFB3BB;font:inherit;font-weight:880;min-height:44px;padding:0 14px;border-radius:22px;cursor:pointer}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 /* ---------- PC (23 nov 2026): logo y título en la misma línea para dejar más espacio a las apps. El celular no cambia. ---------- */
@@ -90,12 +90,18 @@ h2{margin:24px 8px 10px;font-size:20px;line-height:28px;font-weight:660}
 
 /* Selector de orientación (13 dic 2026): vale para todas las apps del portal en este equipo. Solo en PC (con mouse). */
 .der{display:flex;align-items:center;gap:8px}
-.orient{display:none;align-items:center;gap:2px;background:#F5EEEF;border-radius:20px;padding:3px}
-.orient button{border:0;background:none;color:#534345;height:34px;min-width:38px;padding:0 12px;border-radius:17px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background 250ms,color 250ms}
+.orient{display:none;align-items:center;gap:2px;background:#F6F2F1;border-radius:20px;padding:3px}
+.orient button{border:0;background:none;color:#534345;height:34px;min-width:38px;padding:0 12px;border-radius:17px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font:inherit;font-size:14px;font-weight:620;cursor:pointer;transition:background 250ms,color 250ms}
 .orient button svg{width:18px;height:18px}
 .orient button.on{background:#8E4953;color:#fff}
-.orient button:not(.on):hover{background:#EEE6E7}
+.orient button:not(.on):hover{background:#EEE8E7}
 @media (pointer:fine){.orient{display:inline-flex}}
+
+/* ---------- Marfil (19 dic 2026): menos rosado, tirando a blanco; letras +20 de grosor ----------
+   Negritas por defecto del navegador, también +20 (sin pisar las que ya tienen grosor propio). */
+:where(h1,h2,h3,h4,th){font-weight:720}:where(b,strong){font-weight:920}
+/* Teléfonos angostos: con letra más gruesa, nombres largos (Cronograma) no caben en la tarjeta */
+@media (max-width:359px){.app{gap:8px;padding:10px}.app img{width:34px;height:34px}.app b{font-size:14px;hyphens:manual}}
 </style>
 </head>
 <body>
@@ -120,12 +126,12 @@ const GRUPOS = [
     { nombre: 'Material de gases', detalle: 'Acoples, tomas, mangueras', url: '/Inventario-Gases/', icono: 'iconos/inv-gases.png' }
   ]},
   { titulo: 'Monitoreo y proyectos', apps: [
-    { nombre: 'Tanques criogénicos', detalle: 'Nivel y recargas', url: '/Tanques-criogenicos/', icono: 'iconos/tanques.png' },
+    { nombre: 'Tanques crio\u00ADgénicos', detalle: 'Nivel y recargas', url: '/Tanques-criogenicos/', icono: 'iconos/tanques.png' },
     { nombre: 'Alarmas de gases', detalle: 'Levantamiento por estar', url: '/Alarmas-de-gases/', icono: 'iconos/alarmas.png' }
   ]},
   { titulo: 'Mantenimiento', apps: [
     { nombre: 'Hojas de vida', detalle: 'Equipos y mantenimientos', url: '/Hojas-de-vida/', icono: 'iconos/hojas-vida.png' },
-    { nombre: 'Cronograma', detalle: 'Hoy, mañana y la semana', url: '/Cronograma/', icono: 'iconos/cronograma.png' }
+    { nombre: 'Crono\u00ADgrama', detalle: 'Hoy, mañana y la semana', url: '/Cronograma/', icono: 'iconos/cronograma.png' }
   ]},
   { titulo: 'Administración', apps: [
     { nombre: 'Verificar ronda', detalle: 'Código o QR del reporte', url: '/verificar.html', icono: 'iconos/verificar.png' }
